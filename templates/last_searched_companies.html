@@ -1,0 +1,8 @@
+{% for company in last_searched_companies %}
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="card-title">{{ company.company_name }}</h5>
+    <p class="card-text">Searched at: {{ company.search_date.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+  </div>
+</div>
+{% endfor %}
