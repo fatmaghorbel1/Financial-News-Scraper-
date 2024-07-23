@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, send_from_directory, redirect, url_for, jsonify
+from flask import Flask, render_template, request, send_from_directory, jsonify, url_for
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timedelta
 import os
@@ -48,15 +48,18 @@ class RateLimiter:
             self.last_call = time.time()
 
 rss_urls = [
-    "https://example.com/rss",  # Replace with actual RSS feed URLs
-    "https://anotherexample.com/rss",
-    # Add more RSS feed URLs as needed
+     'https://feeds.bloomberg.com/markets/news.rss',
+     'https://ir.thomsonreuters.com/rss/news-releases.xml?items=15',
+   'https://www.forbes.com/real-time/feed/',
+     'https://africanmanager.com/feed/',
+    'http://www.businessnews.com.tn/rss/actualites.rss',
+     'https://feeds.a.dj.com/rss/RSSMarketsMain.xml'
 ]
 
 languages = ['en', 'fr']  # Add more languages if needed
 financial_keywords = ['revenue', 'profit', 'loss', 'earnings', 'financial', 'investment', 'stock', 'market', 'shares']
 rate_limiter = RateLimiter(rate=1)
-from_date = (datetime.now() - timedelta(days=90)).strftime('%Y-%m-%d %H:%M:%S')
+from_date = (datetime.now() - timedelta(days=182)).strftime('%Y-%m-%d %H:%M:%S')
 to_date = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
 def fetch_google_news(company, from_date, to_date, languages, rate_limiter):
@@ -74,12 +77,12 @@ def fetch_google_news(company, from_date, to_date, languages, rate_limiter):
             if published:
                 published_datetime = datetime(*published[:6]).strftime('%Y-%m-%d %H:%M:%S')
                 if from_date <= published_datetime <= to_date:
-                    if entry.get('title'):
+                    if entry.get('title') and company.lower() in entry.get('title').lower():
                         articles.append(entry)
         print(f"Fetched {len(feed.entries)} articles for language: {language}")
     return articles
 
-def fetch_rss_feed(url, from_date, rate_limiter):
+def fetch_rss_feed(url, company, from_date, rate_limiter):
     articles = []
     feed = feedparser.parse(url)
     for entry in feed.entries:
@@ -88,13 +91,14 @@ def fetch_rss_feed(url, from_date, rate_limiter):
             published_datetime = datetime(*published[:6]).strftime('%Y-%m-%d %H:%M:%S')
             if from_date <= published_datetime <= to_date:
                 if any(keyword in entry.title.lower() or keyword in entry.summary.lower() for keyword in financial_keywords):
-                    articles.append({
-                        'title': entry.title,
-                        'link': entry.link,
-                        'source': url,
-                        'publish_date': published_datetime,
-                        'summary': entry.summary
-                    })
+                    if company.lower() in entry.title.lower() or company.lower() in entry.summary.lower():
+                        articles.append({
+                            'title': entry.title,
+                            'link': entry.link,
+                            'source': url,
+                            'publish_date': published_datetime,
+                            'summary': entry.summary
+                        })
     print(f"Fetched {len(list(feed.entries))} articles from RSS feed: {url}")
     return articles
 
@@ -121,6 +125,8 @@ def hex_to_rgb(hex_value):
     return tuple(int(hex_value[i:i + 2], 16) for i in (0, 2, 4))
 
 def generate_pdf(articles, company_name, sentiments):
+    print("Generating PDF...")
+    print(f"Number of articles: {len(articles)}")
     if articles:
         pdf = FPDF(orientation='L', unit='mm', format='A4')
         pdf.add_page()
@@ -170,6 +176,7 @@ def generate_pdf(articles, company_name, sentiments):
             pdf.cell(col_width[2], th, txt=sanitize_text(article['sentiment']), border=1, ln=True)
         pdf_output_path = os.path.join(app.config['UPLOAD_FOLDER'], f"{company_name}_summary.pdf")
         pdf.output(pdf_output_path)
+        print(f"PDF generated at: {pdf_output_path}")
         return pdf_output_path
     else:
         print("No articles to generate PDF.")
@@ -181,9 +188,13 @@ def index():
 
 @app.route('/search', methods=['POST'])
 def search():
-    company_name = request.form['company_name']
-    searched_company = SearchedCompany(company_name=company_name)
-    db.session.add(searched_company)
+    data = request.get_json()
+    company_name = data.get('company_name')
+    if not company_name:
+        return jsonify({'error': 'Company name is required.'}), 400
+
+    new_company = SearchedCompany(company_name=company_name)
+    db.session.add(new_company)
     db.session.commit()
 
     articles = []
@@ -197,12 +208,14 @@ def search():
     with concurrent.futures.ThreadPoolExecutor() as executor:
         futures = [executor.submit(fetch_google_news, company_name, from_date, to_date, languages, rate_limiter)]
         for url in rss_urls:
-            futures.append(executor.submit(fetch_rss_feed, url, from_date, rate_limiter))
+            futures.append(executor.submit(fetch_rss_feed, url, company_name, from_date, rate_limiter))
 
         for future in concurrent.futures.as_completed(futures):
             result = future.result()
             if isinstance(result, list):
                 articles.extend(result)
+
+    print(f"Total articles fetched: {len(articles)}")
 
     for article in articles:
         article['sentiment'] = analyze_sentiment(sanitize_text(article.get('summary', '')))
@@ -231,12 +244,13 @@ def search():
         return jsonify({'pdf_link': pdf_link})
 
     return jsonify({'error': 'No articles found or PDF generation failed.'}), 404
+
 @app.route('/pdfs/<filename>')
 def download_pdf(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
-
 if __name__ == '__main__':
     if not os.path.exists(app.config['UPLOAD_FOLDER']):
         os.makedirs(app.config['UPLOAD_FOLDER'])
+    db.create_all()
     app.run(debug=True)

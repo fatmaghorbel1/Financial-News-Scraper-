@@ -1,34 +1,26 @@
+/* static/styles.css */
 body {
-    font-family: Arial, sans-serif;
-    background-color: #f8f9fa;
+    background: linear-gradient(to right, #f8f9fa, #e9ecef);
+    font-family: 'Roboto', sans-serif;
 }
-
-h1 {
-    color: #343a40;
-    font-weight: bold;
+header {
+    background-color: #343a40;
+    color: #ffffff;
+    padding: 1rem;
 }
-
-.lead {
-    color: #6c757d;
-}
-
-.input-group .form-control {
-    border-top-left-radius: 0.25rem;
-    border-bottom-left-radius: 0.25rem;
-    border-right: 0;
-}
-
-.input-group .btn {
-    border-top-right-radius: 0.25rem;
-    border-bottom-right-radius: 0.25rem;
-}
-
-.footer {
+footer {
+    background-color: #343a40;
+    color: #ffffff;
+    padding: 1rem;
     position: fixed;
-    bottom: 0;
     width: 100%;
+    bottom: 0;
 }
-
-.text-muted {
-    color: #6c757d !important;
+.main-content {
+    margin-top: 4rem;
+    text-align: center;
+}
+.form-container {
+    max-width: 600px;
+    margin: auto;
 }
