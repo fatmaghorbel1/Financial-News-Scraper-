@@ -10,7 +10,13 @@ document.getElementById('search-form').addEventListener('submit', function (even
         },
         body: `company_name=${encodeURIComponent(company_name)}`
     })
-    .then(response => response.blob())
+    .then(response => {
+        if (response.ok) {
+            return response.blob();
+        } else {
+            throw new Error('Failed to generate PDF');
+        }
+    })
     .then(blob => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');

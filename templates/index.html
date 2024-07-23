@@ -3,12 +3,85 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Search Financial News</title>
+    <title>Financial News Scraper</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f8f9fa;
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            width: 80%;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            background-color: #e2e8f0;
+            padding: 20px;
+            text-align: center;
+        }
+        footer {
+            background-color: #e2e8f0;
+            padding: 10px;
+            text-align: center;
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+        }
+        .description {
+            margin: 20px 0;
+            text-align: center;
+        }
+        .description img {
+            max-width: 100%;
+            height: auto;
+        }
+        .search-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .search-container input[type="text"] {
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            width: 60%;
+            max-width: 600px;
+        }
+        .search-container input[type="submit"] {
+            padding: 10px 20px;
+            font-size: 16px;
+            color: #fff;
+            background-color: #4a90e2;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .search-container input[type="submit"]:hover {
+            background-color: #357abd;
+        }
+    </style>
 </head>
 <body>
-    <form action="/search" method="post">
-        <input type="text" name="company" placeholder="Enter company name" required>
-        <button type="submit">Search</button>
-    </form>
+    <header>
+        <h1>Financial News Scraper</h1>
+    </header>
+    <div class="container">
+        <div class="description">
+            <img src="{{ url_for('static', filename='scraping-tool.png') }}" alt="Scraping Tool">
+            <p>Welcome to our Financial News Scraper! This tool fetches the latest financial news articles and analyzes the sentiment to provide insights into various companies.</p>
+        </div>
+        <div class="search-container">
+            <form action="{{ url_for('search') }}" method="POST">
+                <input type="text" name="company_name" placeholder="Enter company name" required>
+                <input type="submit" value="Search">
+            </form>
+        </div>
+    </div>
+    <footer>
+        <p>&copy; 2024 Financial News Scraper. All rights reserved.</p>
+    </footer>
 </body>
 </html>
