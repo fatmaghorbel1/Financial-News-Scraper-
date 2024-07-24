@@ -1,15 +1,15 @@
 /* static/styles.css */
 body {
-    background: linear-gradient(to right, #f8f9fa, #e9ecef);
+    background: linear-gradient(to right, #F9C846, #F7B733); /* EY's signature yellow colors */
     font-family: 'Roboto', sans-serif;
 }
 header {
-    background-color: #343a40;
+    background-color: #333333; /* Dark gray for contrast */
     color: #ffffff;
     padding: 1rem;
 }
 footer {
-    background-color: #343a40;
+    background-color: #333333; /* Dark gray to match the header */
     color: #ffffff;
     padding: 1rem;
     position: fixed;
@@ -23,4 +23,8 @@ footer {
 .form-container {
     max-width: 600px;
     margin: auto;
+    background-color: #ffffff; /* White background for forms */
+    border: 1px solid #333333; /* Border to match header and footer */
+    padding: 1rem;
+    border-radius: 8px;
 }
