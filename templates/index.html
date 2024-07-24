@@ -7,28 +7,35 @@
     <style>
         body {
             font-family: Arial, sans-serif;
-            background-color: #f8f9fa;
+            background-color: #f4f9f4; /* Light green pastel */
             color: #333;
             margin: 0;
             padding: 0;
         }
-        .container {
-            width: 80%;
-            margin: 0 auto;
-            padding: 20px;
-        }
         header {
-            background-color: #e2e8f0;
+            background-color: #a8d5ba; /* Pastel green */
             padding: 20px;
             text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         }
         footer {
-            background-color: #e2e8f0;
+            background-color: #a8d5ba; /* Pastel green */
             padding: 10px;
             text-align: center;
             position: fixed;
             bottom: 0;
             width: 100%;
+            box-shadow: 0 -4px 6px rgba(0,0,0,0.1);
+        }
+        .container {
+            width: 80%;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #ffffff; /* Light middle color */
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-top: 80px; /* Adjust margin to avoid overlap with header */
+            margin-bottom: 80px; /* Adjust margin to avoid overlap with footer */
         }
         .description {
             margin: 20px 0;
@@ -37,13 +44,14 @@
         .description img {
             max-width: 100%;
             height: auto;
+            border-radius: 8px;
         }
         .search-container {
             margin-top: 20px;
             text-align: center;
         }
         .search-container input[type="text"] {
-            padding: 10px;
+            padding: 12px;
             font-size: 16px;
             border: 1px solid #ccc;
             border-radius: 5px;
@@ -51,16 +59,17 @@
             max-width: 600px;
         }
         .search-container input[type="submit"] {
-            padding: 10px 20px;
+            padding: 12px 24px;
             font-size: 16px;
-            color: #fff;
-            background-color: #4a90e2;
+            color: #ffffff;
+            background-color: #4caf50; /* Pastel green */
             border: none;
             border-radius: 5px;
             cursor: pointer;
+            margin-left: 10px;
         }
         .search-container input[type="submit"]:hover {
-            background-color: #357abd;
+            background-color: #388e3c; /* Darker green */
         }
         #pdf-link-container {
             margin-top: 20px;
@@ -68,14 +77,15 @@
             display: none;
         }
         #pdf-link-container a {
-            color: #4a90e2;
+            color: #4caf50; /* Pastel green */
             text-decoration: none;
+            font-weight: bold;
         }
         #pdf-link-container a:hover {
             text-decoration: underline;
         }
         #error-message {
-            color: #FF0000;
+            color: #f44336; /* Red color for errors */
             text-align: center;
             display: none;
         }
