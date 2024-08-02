@@ -324,6 +324,7 @@ def graph_data():
     return jsonify(data)
 
 
+
 @app.route('/sentiment-pie-chart')
 def sentiment_pie_chart():
     companies = SearchedCompany.query.order_by(SearchedCompany.search_date.desc()).limit(5).all()
@@ -335,6 +336,13 @@ def sentiment_pie_chart():
         sentiments['negative'] += company.negative
 
     return jsonify(sentiments)
+
+
+
+
+
+
+
 
 @app.route('/')
 def index():

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Financial News Scraper</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -214,59 +215,94 @@
         <p>&copy; 2024 Financial News Scraper. All rights reserved.</p>
     </footer>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        $(document).ready(function() {
-            $('#search-form').on('submit', function(event) {
-                event.preventDefault();
-                $('#error-message').hide();
-                $('#pdf-link-container').hide();
-                $('#loader').show();
-                const company_name = $('#company_name').val();
-                $.ajax({
-                    url: '/search',
-                    type: 'POST',
-                    contentType: 'application/json',
-                    data: JSON.stringify({ company_name: company_name }),
-                    success: function(response) {
-                        $('#loader').hide();
-                        if (response.pdf_link) {
-                            $('#pdf-link').attr('href', response.pdf_link);
-                            $('#pdf-link-container').show();
-                        }
-                        // Update the graphs after a new search
-                        fetchGraphData();
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script><script>
+    $(document).ready(function() {
+        $('#search-form').on('submit', function(event) {
+            event.preventDefault();
+            $('#error-message').hide();
+            $('#pdf-link-container').hide();
+            $('#loader').show();
+            const company_name = $('#company_name').val();
+            $.ajax({
+                url: '/search',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ company_name: company_name }),
+                success: function(response) {
+                    $('#loader').hide();
+                    if (response.pdf_link) {
+                        $('#pdf-link').attr('href', response.pdf_link);
+                        $('#pdf-link-container').show();
+                    }
+                    // Update the graphs after a new search
+                    fetchGraphData();
+                },
+                error: function(response) {
+                    $('#loader').hide();
+                    $('#error-message').text(response.responseJSON.error).show();
+                }
+            });
+        });
+
+        function fetchGraphData() {
+            $.getJSON('/graph-data', function(data) {
+                // Data for total articles chart
+                var ctx1 = document.getElementById('totalArticlesChart').getContext('2d');
+                new Chart(ctx1, {
+                    type: 'bar',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            label: 'Total Articles',
+                            data: data.total_articles,
+                            backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                            borderColor: 'rgba(75, 192, 192, 1)',
+                            borderWidth: 1
+                        }]
                     },
-                    error: function(response) {
-                        $('#loader').hide();
-                        $('#error-message').text(response.responseJSON.error).show();
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.dataset.label || '';
+                                        if (label) {
+                                            label += ': ';
+                                        }
+                                        if (context.parsed.y !== null) {
+                                            label += context.parsed.y + ' articles';  // Example for bar chart
+                                        }
+                                        return label;
+                                    }
+                                }
+                            }
+                        }
                     }
                 });
-            });
 
-            function fetchGraphData() {
-                $.getJSON('/graph-data', function(data) {
-                    // Data for total articles chart
-                    var ctx1 = document.getElementById('totalArticlesChart').getContext('2d');
-                    new Chart(ctx1, {
-                        type: 'bar',
+                // Data for sentiment pie chart
+                $.getJSON('/sentiment-pie-chart', function(pieData) {
+                    var ctx2 = document.getElementById('sentimentChart').getContext('2d');
+                    new Chart(ctx2, {
+                        type: 'pie',
                         data: {
-                            labels: data.labels,
+                            labels: ['Positive', 'Neutral', 'Negative'],
                             datasets: [{
-                                label: 'Total Articles',
-                                data: data.total_articles,
-                                backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                                borderColor: 'rgba(75, 192, 192, 1)',
-                                borderWidth: 1
+                                data: [pieData.positive, pieData.neutral, pieData.negative],
+                                backgroundColor: ['#008000', '#000000', '#FF0000'],
                             }]
                         },
                         options: {
                             responsive: true,
-                            scales: {
-                                y: {
-                                    beginAtZero: true
-                                }
-                            },
                             plugins: {
                                 legend: {
                                     position: 'top',
@@ -274,12 +310,12 @@
                                 tooltip: {
                                     callbacks: {
                                         label: function(context) {
-                                            let label = context.dataset.label || '';
+                                            let label = context.label || '';
                                             if (label) {
                                                 label += ': ';
                                             }
-                                            if (context.parsed.y !== null) {
-                                                label += context.parsed.y + ' articles';  // Example for bar chart
+                                            if (context.raw !== null) {
+                                                label += context.raw.toFixed(2) + '%';  // Example for pie chart
                                             }
                                             return label;
                                         }
@@ -288,21 +324,57 @@
                             }
                         }
                     });
+                });
 
-                    // Data for sentiment pie chart
-                    $.getJSON('/sentiment-pie-chart', function(pieData) {
-                        var ctx2 = document.getElementById('sentimentChart').getContext('2d');
-                        new Chart(ctx2, {
-                            type: 'pie',
+                // Data for sentiment timeline chart
+                $.getJSON('/sentiment-timeline', function(timelineData) {
+                    console.log('Sentiment Timeline Data:', timelineData);
+                    if (timelineData.dates.length > 0) {
+                        var ctx3 = document.getElementById('sentimentTimelineChart').getContext('2d');
+                        new Chart(ctx3, {
+                            type: 'line',
                             data: {
-                                labels: ['Positive', 'Neutral', 'Negative'],
-                                datasets: [{
-                                    data: [pieData.positive, pieData.neutral, pieData.negative],
-                                    backgroundColor: ['#008000', '#000000', '#FF0000'],
-                                }]
+                                labels: timelineData.dates,
+                                datasets: [
+                                    {
+                                        label: 'Positive',
+                                        data: timelineData.positive,
+                                        borderColor: '#008000',
+                                        fill: false
+                                    },
+                                    {
+                                        label: 'Neutral',
+                                        data: timelineData.neutral,
+                                        borderColor: '#000000',
+                                        fill: false
+                                    },
+                                    {
+                                        label: 'Negative',
+                                        data: timelineData.negative,
+                                        borderColor: '#FF0000',
+                                        fill: false
+                                    },
+                                    {
+                                        label: 'Average Score',
+                                        data: timelineData.average_score,
+                                        borderColor: '#333333',
+                                        fill: false
+                                    }
+                                ]
                             },
                             options: {
                                 responsive: true,
+                                scales: {
+                                    x: {
+                                        type: 'time',
+                                        time: {
+                                            unit: 'day'
+                                        }
+                                    },
+                                    y: {
+                                        beginAtZero: true
+                                    }
+                                },
                                 plugins: {
                                     legend: {
                                         position: 'top',
@@ -310,12 +382,12 @@
                                     tooltip: {
                                         callbacks: {
                                             label: function(context) {
-                                                let label = context.label || '';
+                                                let label = context.dataset.label || '';
                                                 if (label) {
                                                     label += ': ';
                                                 }
-                                                if (context.raw !== null) {
-                                                    label += context.raw.toFixed(2) + '%';  // Example for pie chart
+                                                if (context.parsed.y !== null) {
+                                                    label += context.parsed.y;  // Example for line chart
                                                 }
                                                 return label;
                                             }
@@ -324,35 +396,42 @@
                                 }
                             }
                         });
-                    });
-
-                    // Update additional statistics
-                    $('#total-articles-analyzed').text(data.total_articles.reduce((a, b) => a + b, 0));
-                    $('#most-recent-search-date').text(data.most_recent_search_date);
-
-                    // Update sentiment trend
-                    $('#sentiment-trend-value').text(data.sentiment_trend);
-                    $('#sentiment-trend').removeClass('positive neutral negative').addClass(data.sentiment_trend.toLowerCase());
-
-                    // Update word cloud
-                    $('#word-cloud-img').attr('src', 'data:image/png;base64,' + data.wordcloud);
+                    } else {
+                        console.error('No data available for sentiment timeline.');
+                    }
                 });
-            }
 
-            // Fetch initial graph data
-            fetchGraphData();
+                // Update additional statistics
+                $('#total-articles-analyzed').text(data.total_articles.reduce((a, b) => a + b, 0));
+                $('#most-recent-search-date').text(data.most_recent_search_date);
 
-            // Handle user feedback submission
-            $('#feedback-submit').on('click', function() {
-                const feedback = $('#feedback-textarea').val();
-                if (feedback.trim() !== '') {
-                    alert('Thank you for your feedback!');
-                    $('#feedback-textarea').val('');
-                } else {
-                    alert('Please enter your feedback.');
-                }
+                // Update sentiment trend
+                $('#sentiment-trend-value').text(data.sentiment_trend);
+                $('#sentiment-trend').removeClass('positive neutral negative').addClass(data.sentiment_trend.toLowerCase());
+
+                // Update word cloud
+                $('#word-cloud-img').attr('src', 'data:image/png;base64,' + data.wordcloud);
             });
+        }
+
+        // Fetch initial graph data
+        fetchGraphData();
+
+        // Handle user feedback submission
+        $('#feedback-submit').on('click', function() {
+            const feedback = $('#feedback-textarea').val();
+            if (feedback.trim() !== '') {
+                alert('Thank you for your feedback!');
+                $('#feedback-textarea').val('');
+            } else {
+                alert('Please enter your feedback.');
+            }
         });
-    </script>
+    });
+</script>
+
+
+
+
 </body>
 </html>
