@@ -110,6 +110,63 @@
         #statistics {
             margin-top: 30px;
         }
+        .additional-stats {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .additional-stats p {
+            margin: 5px 0;
+        }
+        .sentiment-trend {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .sentiment-trend.positive {
+            color: #008000; /* Green for positive */
+        }
+        .sentiment-trend.neutral {
+            color: #000000; /* Black for neutral */
+        }
+        .sentiment-trend.negative {
+            color: #FF0000; /* Red for negative */
+        }
+        .word-cloud {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .word-cloud img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+        .feedback-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .feedback-container textarea {
+            width: 80%;
+            max-width: 600px;
+            height: 100px;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .feedback-container input[type="submit"] {
+            padding: 12px 24px;
+            font-size: 16px;
+            color: #ffffff;
+            background-color: #f7b733; /* EY Yellow for buttons */
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .feedback-container input[type="submit"]:hover {
+            background-color: #e09e2d; /* Slightly darker yellow for hover */
+        }
     </style>
 </head>
 <body>
@@ -135,7 +192,22 @@
         <div id="statistics">
             <h2>Last 5 Searched Companies</h2>
             <canvas id="totalArticlesChart"></canvas>
-            <canvas id="sentimentChart"></canvas>
+            <canvas id="sentimentChart" style="max-width: 400px; max-height: 400px;"></canvas>
+            <div class="additional-stats">
+                <h3>Additional Statistics</h3>
+                <p>Total Articles Analyzed: <span id="total-articles-analyzed">N/A</span></p>
+                <p>Most Recent Search Date: <span id="most-recent-search-date">N/A</span></p>
+            </div>
+            <div class="sentiment-trend" id="sentiment-trend">Sentiment Trend: <span id="sentiment-trend-value">N/A</span></div>
+            <div class="word-cloud">
+                <h3>Word Cloud</h3>
+                <img id="word-cloud-img" src="" alt="Word Cloud">
+            </div>
+            <div class="feedback-container">
+                <h3>User Feedback</h3>
+                <textarea id="feedback-textarea" placeholder="Leave your feedback here..."></textarea>
+                <input type="submit" value="Submit Feedback" id="feedback-submit">
+            </div>
         </div>
     </div>
     <footer>
@@ -173,92 +245,113 @@
             });
 
             function fetchGraphData() {
-    $.getJSON('/graph-data', function(data) {
-        // Data for total articles chart
-        var ctx1 = document.getElementById('totalArticlesChart').getContext('2d');
-        new Chart(ctx1, {
-            type: 'bar',
-            data: {
-                labels: data.labels,
-                datasets: [{
-                    label: 'Total Articles',
-                    data: data.total_articles,
-                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true
-                    }
-                },
-                plugins: {
-                    legend: {
-                        position: 'top',
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                let label = context.dataset.label || '';
-                                if (label) {
-                                    label += ': ';
-                                }
-                                if (context.parsed.y !== null) {
-                                    label += context.parsed.y + ' articles';  // Example for bar chart
-                                }
-                                return label;
-                            }
-                        }
-                    }
-                }
-            }
-        });
-
-        // Data for sentiment pie chart
-        $.getJSON('/sentiment-pie-chart', function(pieData) {
-            var ctx2 = document.getElementById('sentimentChart').getContext('2d');
-            new Chart(ctx2, {
-                type: 'pie',
-                data: {
-                    labels: ['Positive', 'Neutral', 'Negative'],
-                    datasets: [{
-                        data: [pieData.positive, pieData.neutral, pieData.negative],
-                        backgroundColor: ['#008000', '#000000', '#FF0000'],
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'top',
+                $.getJSON('/graph-data', function(data) {
+                    // Data for total articles chart
+                    var ctx1 = document.getElementById('totalArticlesChart').getContext('2d');
+                    new Chart(ctx1, {
+                        type: 'bar',
+                        data: {
+                            labels: data.labels,
+                            datasets: [{
+                                label: 'Total Articles',
+                                data: data.total_articles,
+                                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                                borderColor: 'rgba(75, 192, 192, 1)',
+                                borderWidth: 1
+                            }]
                         },
-                        tooltip: {
-                            callbacks: {
-                                label: function(context) {
-                                    let label = context.label || '';
-                                    if (label) {
-                                        label += ': ';
+                        options: {
+                            responsive: true,
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            },
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            let label = context.dataset.label || '';
+                                            if (label) {
+                                                label += ': ';
+                                            }
+                                            if (context.parsed.y !== null) {
+                                                label += context.parsed.y + ' articles';  // Example for bar chart
+                                            }
+                                            return label;
+                                        }
                                     }
-                                    if (context.raw !== null) {
-                                        label += context.raw.toFixed(2) + '%';  // Example for pie chart
-                                    }
-                                    return label;
                                 }
                             }
                         }
-                    }
-                }
-            });
-        });
-    });
-}
+                    });
 
+                    // Data for sentiment pie chart
+                    $.getJSON('/sentiment-pie-chart', function(pieData) {
+                        var ctx2 = document.getElementById('sentimentChart').getContext('2d');
+                        new Chart(ctx2, {
+                            type: 'pie',
+                            data: {
+                                labels: ['Positive', 'Neutral', 'Negative'],
+                                datasets: [{
+                                    data: [pieData.positive, pieData.neutral, pieData.negative],
+                                    backgroundColor: ['#008000', '#000000', '#FF0000'],
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                plugins: {
+                                    legend: {
+                                        position: 'top',
+                                    },
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function(context) {
+                                                let label = context.label || '';
+                                                if (label) {
+                                                    label += ': ';
+                                                }
+                                                if (context.raw !== null) {
+                                                    label += context.raw.toFixed(2) + '%';  // Example for pie chart
+                                                }
+                                                return label;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    });
+
+                    // Update additional statistics
+                    $('#total-articles-analyzed').text(data.total_articles.reduce((a, b) => a + b, 0));
+                    $('#most-recent-search-date').text(data.most_recent_search_date);
+
+                    // Update sentiment trend
+                    $('#sentiment-trend-value').text(data.sentiment_trend);
+                    $('#sentiment-trend').removeClass('positive neutral negative').addClass(data.sentiment_trend.toLowerCase());
+
+                    // Update word cloud
+                    $('#word-cloud-img').attr('src', 'data:image/png;base64,' + data.wordcloud);
+                });
+            }
 
             // Fetch initial graph data
             fetchGraphData();
+
+            // Handle user feedback submission
+            $('#feedback-submit').on('click', function() {
+                const feedback = $('#feedback-textarea').val();
+                if (feedback.trim() !== '') {
+                    alert('Thank you for your feedback!');
+                    $('#feedback-textarea').val('');
+                } else {
+                    alert('Please enter your feedback.');
+                }
+            });
         });
     </script>
 </body>

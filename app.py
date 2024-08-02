@@ -17,6 +17,8 @@ from pyshorteners.exceptions import BadURLException
 import matplotlib.pyplot as plt
 import io
 import base64
+from collections import Counter
+from wordcloud import WordCloud
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///scraping.db'
@@ -68,7 +70,7 @@ rss_urls = [
 languages = ['en', 'fr']
 financial_keywords = ['revenue', 'profit', 'loss', 'earnings', 'financial', 'investment', 'stock', 'market', 'shares']
 rate_limiter = RateLimiter(rate=1)
-from_date = (datetime.now() - timedelta(days=182)).strftime('%Y-%m-%d %H:%M:%S')
+from_date = (datetime.now() - timedelta(days=190)).strftime('%Y-%m-%d %H:%M:%S')
 to_date = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
 def fetch_google_news(company, from_date, to_date, languages, rate_limiter):
@@ -293,16 +295,34 @@ def download_pdf(filename):
 @app.route('/graph-data')
 def graph_data():
     companies = SearchedCompany.query.order_by(SearchedCompany.search_date.desc()).limit(5).all()
+    total_articles = [company.positive + company.neutral + company.negative for company in companies]
+    sentiment_trend = "Positive" if sum(company.average_score for company in companies) / len(companies) >= 0.25 else "Neutral" if sum(company.average_score for company in companies) / len(companies) <= -0.25 else "Neutral"
+    most_recent_search_date = companies[0].search_date.strftime('%Y-%m-%d %H:%M:%S') if companies else 'N/A'
+
+    # Generate word cloud data
+    all_titles = " ".join([company.company_name for company in companies])
+    wordcloud = WordCloud(width=800, height=400, background_color='white').generate(all_titles)
+    wordcloud_img = io.BytesIO()
+    plt.imshow(wordcloud, interpolation='bilinear')
+    plt.axis('off')
+    plt.savefig(wordcloud_img, format='png')
+    wordcloud_img.seek(0)
+    wordcloud_base64 = base64.b64encode(wordcloud_img.getvalue()).decode('utf-8')
+
     data = {
-        'total_articles': [company.positive + company.neutral + company.negative for company in companies],
+        'total_articles': total_articles,
         'sentiments': {
             'Positive': [company.positive for company in companies],
             'Neutral': [company.neutral for company in companies],
             'Negative': [company.negative for company in companies]
         },
-        'labels': [company.company_name for company in companies]
+        'labels': [company.company_name for company in companies],
+        'sentiment_trend': sentiment_trend,
+        'most_recent_search_date': most_recent_search_date,
+        'wordcloud': wordcloud_base64
     }
     return jsonify(data)
+
 
 @app.route('/sentiment-pie-chart')
 def sentiment_pie_chart():
