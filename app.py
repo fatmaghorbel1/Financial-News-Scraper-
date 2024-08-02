@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, send_from_directory, jsonify, url_for
+from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timedelta
 import os
@@ -13,16 +14,24 @@ import unicodedata
 import concurrent.futures
 from pyshorteners import Shortener
 from pyshorteners.exceptions import BadURLException
+import matplotlib.pyplot as plt
+import io
+import base64
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///scraping.db'
 app.config['UPLOAD_FOLDER'] = 'pdfs'
 db = SQLAlchemy(app)
+migrate = Migrate(app, db)
 
 class SearchedCompany(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     company_name = db.Column(db.String(100), nullable=False)
     search_date = db.Column(db.DateTime, default=datetime.utcnow)
+    positive = db.Column(db.Float, default=0.0)
+    neutral = db.Column(db.Float, default=0.0)
+    negative = db.Column(db.Float, default=0.0)
+    average_score = db.Column(db.Float, default=0.0)
 
     def __repr__(self):
         return f'<SearchedCompany {self.company_name}>'
@@ -48,15 +57,15 @@ class RateLimiter:
             self.last_call = time.time()
 
 rss_urls = [
-     'https://feeds.bloomberg.com/markets/news.rss',
-     'https://ir.thomsonreuters.com/rss/news-releases.xml?items=15',
-   'https://www.forbes.com/real-time/feed/',
-     'https://africanmanager.com/feed/',
+    'https://feeds.bloomberg.com/markets/news.rss',
+    'https://ir.thomsonreuters.com/rss/news-releases.xml?items=15',
+    'https://www.forbes.com/real-time/feed/',
+    'https://africanmanager.com/feed/',
     'http://www.businessnews.com.tn/rss/actualites.rss',
-     'https://feeds.a.dj.com/rss/RSSMarketsMain.xml'
+    'https://feeds.a.dj.com/rss/RSSMarketsMain.xml'
 ]
 
-languages = ['en', 'fr']  # Add more languages if needed
+languages = ['en', 'fr']
 financial_keywords = ['revenue', 'profit', 'loss', 'earnings', 'financial', 'investment', 'stock', 'market', 'shares']
 rate_limiter = RateLimiter(rate=1)
 from_date = (datetime.now() - timedelta(days=182)).strftime('%Y-%m-%d %H:%M:%S')
@@ -66,10 +75,7 @@ def fetch_google_news(company, from_date, to_date, languages, rate_limiter):
     articles = []
     for language in languages:
         query = f"{quote(company)}+({'++'.join(quote(keyword) for keyword in financial_keywords)})"
-        if language == 'fr':
-            url = f"https://news.google.com/rss/search?q={query}&hl={language}&gl=FR&lr=lang_{language}&lang={language}"
-        else:
-            url = f"https://news.google.com/rss/search?q={query}&hl={language}&gl={language}&lr=lang_{language}&lang={language}"
+        url = f"https://news.google.com/rss/search?q={query}&hl={language}&gl={language}&lr=lang_{language}&lang={language}"
         rate_limiter.wait()
         feed = feedparser.parse(url)
         for entry in feed.entries:
@@ -77,13 +83,14 @@ def fetch_google_news(company, from_date, to_date, languages, rate_limiter):
             if published:
                 published_datetime = datetime(*published[:6]).strftime('%Y-%m-%d %H:%M:%S')
                 if from_date <= published_datetime <= to_date:
-                    if entry.get('title') and company.lower() in entry.get('title').lower():
+                    if company.lower() in entry.get('title', '').lower():
                         articles.append(entry)
         print(f"Fetched {len(feed.entries)} articles for language: {language}")
     return articles
 
 def fetch_rss_feed(url, company, from_date, rate_limiter):
     articles = []
+    rate_limiter.wait()
     feed = feedparser.parse(url)
     for entry in feed.entries:
         published = entry.get('published_parsed', None)
@@ -99,7 +106,7 @@ def fetch_rss_feed(url, company, from_date, rate_limiter):
                             'publish_date': published_datetime,
                             'summary': entry.summary
                         })
-    print(f"Fetched {len(list(feed.entries))} articles from RSS feed: {url}")
+    print(f"Fetched {len(feed.entries)} articles from RSS feed: {url}")
     return articles
 
 def detect_language(text):
@@ -127,53 +134,71 @@ def hex_to_rgb(hex_value):
 def generate_pdf(articles, company_name, sentiments):
     print("Generating PDF...")
     print(f"Number of articles: {len(articles)}")
+
+    average_score = sentiments.get('average_score', 0)
+    total_articles = len(articles)
+
     if articles:
         pdf = FPDF(orientation='L', unit='mm', format='A4')
         pdf.add_page()
-        pdf.set_text_color(*hex_to_rgb('#000000'))
+
+        pdf.set_text_color(0, 0, 0)
         pdf.set_font("Arial", size=24, style='B')
         pdf.cell(0, 10, txt=sanitize_text(f"{company_name} Financial News Summary"), ln=True, align="C")
         pdf.ln(10)
-        pdf.set_text_color(*hex_to_rgb('#000000'))
+
         pdf.set_font("Arial", size=15, style='B')
-        pdf.cell(297, 10, txt=sanitize_text(f"Total articles analyzed: {len(articles)}"), ln=True, align="C")
-        pdf.cell(297, 10, txt=sanitize_text(f"Positive articles: {sentiments['positive']:.2f}%"), ln=True, align="C")
-        pdf.cell(297, 10, txt=sanitize_text(f"Neutral articles: {sentiments['neutral']:.2f}%"), ln=True, align="C")
-        pdf.cell(297, 10, txt=sanitize_text(f"Negative articles: {sentiments['negative']:.2f}%"), ln=True, align="C")
-        if sentiments['average_score'] >= 0.25:
+        pdf.cell(297, 10, txt=sanitize_text(f"Total articles analyzed: {total_articles}"), ln=True, align="C")
+
+        positive_percentage = (sentiments.get('positive', 0) / total_articles) * 100
+        neutral_percentage = (sentiments.get('neutral', 0) / total_articles) * 100
+        negative_percentage = (sentiments.get('negative', 0) / total_articles) * 100
+
+        pdf.cell(297, 10, txt=sanitize_text(f"Positive articles: {positive_percentage:.2f}%"), ln=True, align="C")
+        pdf.cell(297, 10, txt=sanitize_text(f"Neutral articles: {neutral_percentage:.2f}%"), ln=True, align="C")
+        pdf.cell(297, 10, txt=sanitize_text(f"Negative articles: {negative_percentage:.2f}%"), ln=True, align="C")
+
+        if average_score >= 0.25:
             conclusion = "Overall Positive Sentiment"
-        elif sentiments['average_score'] <= -0.25:
+        elif average_score <= -0.25:
             conclusion = "Overall Negative Sentiment"
         else:
             conclusion = "Neutral Sentiment"
+
         pdf.cell(297, 10, txt=sanitize_text(f"Conclusion: {conclusion}"), ln=True, align="C")
         pdf.ln(10)
-        pdf.set_fill_color(*hex_to_rgb('#E6E6E6'))
-        pdf.set_text_color(*hex_to_rgb('#000000'))
+
+        pdf.set_fill_color(230, 230, 230)
+        pdf.set_text_color(0, 0, 0)
         pdf.set_font("Arial", size=12, style='B')
         col_width = [70, 170, 57]
         th = pdf.font_size + 4
         pdf.cell(col_width[0], th, txt="Title", border=1, ln=False, align='C', fill=True)
         pdf.cell(col_width[1], th, txt="Shortened Link", border=1, ln=False, align='C', fill=True)
         pdf.cell(col_width[2], th, txt="Sentiment", border=1, ln=True, align='C', fill=True)
-        pdf.set_text_color(*hex_to_rgb('#000000'))
+
         pdf.set_font("Arial", size=12)
         th = 6
         shortener = Shortener()
+
         for article in articles:
             pdf.cell(col_width[0], th, txt=sanitize_text(article['title']), border=1, ln=False)
+
             try:
                 link_text = shortener.tinyurl.short(article['link'])
             except BadURLException:
                 link_text = "Invalid URL"
             pdf.cell(col_width[1], th, txt=sanitize_text(link_text), border=1, ln=False)
-            if article['sentiment'] == 'Positive':
-                pdf.set_text_color(*hex_to_rgb('#008000'))
-            elif article['sentiment'] == 'Neutral':
-                pdf.set_text_color(*hex_to_rgb('#000000'))
-            else:
-                pdf.set_text_color(*hex_to_rgb('#FF0000'))
+
+            sentiment_color = {
+                'Positive': (0, 128, 0),
+                'Neutral': (0, 0, 0),
+                'Negative': (255, 0, 0)
+            }.get(article['sentiment'], (0, 0, 0))
+
+            pdf.set_text_color(*sentiment_color)
             pdf.cell(col_width[2], th, txt=sanitize_text(article['sentiment']), border=1, ln=True)
+
         pdf_output_path = os.path.join(app.config['UPLOAD_FOLDER'], f"{company_name}_summary.pdf")
         pdf.output(pdf_output_path)
         print(f"PDF generated at: {pdf_output_path}")
@@ -182,75 +207,118 @@ def generate_pdf(articles, company_name, sentiments):
         print("No articles to generate PDF.")
         return None
 
+
+def generate_sentiment_pie_chart(sentiments):
+    print("Generating Sentiment Pie Chart...")
+    labels = ['Positive', 'Neutral', 'Negative']
+    sizes = [sentiments['positive'], sentiments['neutral'], sentiments['negative']]
+    colors = ['#008000', '#000000', '#FF0000']
+
+    fig, ax = plt.subplots()
+    ax.pie(sizes, labels=labels, colors=colors, autopct='%1.1f%%', startangle=90)
+    ax.axis('equal')
+
+    img = io.BytesIO()
+    plt.savefig(img, format='png')
+    img.seek(0)
+
+    img_base64 = base64.b64encode(img.getvalue()).decode('utf-8')
+    plt.close(fig)
+
+    return img_base64
+
+@app.route('/search', methods=['POST'])
+def search():
+    data = request.json
+    company_name = data.get('company_name')
+    if not company_name:
+        return jsonify({'error': 'Company name is required'}), 400
+
+    company_name = company_name.strip()
+    if len(company_name) < 3:
+        return jsonify({'error': 'Company name must be at least 3 characters long'}), 400
+
+    company = SearchedCompany.query.filter_by(company_name=company_name).first()
+    if company:
+        db.session.delete(company)
+        db.session.commit()
+
+    articles = []
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future_to_rss = {executor.submit(fetch_rss_feed, url, company_name, from_date, rate_limiter): url for url in rss_urls}
+        future_to_google_news = executor.submit(fetch_google_news, company_name, from_date, to_date, languages, rate_limiter)
+
+        for future in concurrent.futures.as_completed(future_to_rss):
+            url = future_to_rss[future]
+            try:
+                rss_articles = future.result()
+                articles.extend(rss_articles)
+            except Exception as e:
+                print(f"Error fetching from RSS feed {url}: {e}")
+
+        try:
+            google_news_articles = future_to_google_news.result()
+            articles.extend(google_news_articles)
+        except Exception as e:
+            print(f"Error fetching from Google News: {e}")
+
+    if not articles:
+        return jsonify({'error': 'No articles found for the company'}), 404
+
+    sentiments = {'positive': 0, 'neutral': 0, 'negative': 0}
+    total_score = 0.0
+    num_articles = len(articles)
+
+    for article in articles:
+        text = f"{article.get('title', '')} {article.get('summary', '')}"
+        sentiment = analyze_sentiment(text)
+        sentiments[sentiment.lower()] += 1
+        total_score += SentimentIntensityAnalyzer().polarity_scores(text)['compound']
+        article['sentiment'] = sentiment
+
+    avg_score = total_score / num_articles if num_articles > 0 else 0.0
+
+    company = SearchedCompany(company_name=company_name, positive=sentiments['positive'], neutral=sentiments['neutral'],
+                              negative=sentiments['negative'], average_score=avg_score)
+    db.session.add(company)
+    db.session.commit()
+
+    pdf_link = generate_pdf(articles, company_name, sentiments)
+    return jsonify({'pdf_link': url_for('download_pdf', filename=f"{company_name}_summary.pdf")})
+
+@app.route('/download/<filename>')
+def download_pdf(filename):
+    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+
+@app.route('/graph-data')
+def graph_data():
+    companies = SearchedCompany.query.order_by(SearchedCompany.search_date.desc()).limit(5).all()
+    data = {
+        'total_articles': [company.positive + company.neutral + company.negative for company in companies],
+        'sentiments': {
+            'Positive': [company.positive for company in companies],
+            'Neutral': [company.neutral for company in companies],
+            'Negative': [company.negative for company in companies]
+        },
+        'labels': [company.company_name for company in companies]
+    }
+    return jsonify(data)
+
+@app.route('/sentiment-pie-chart')
+def sentiment_pie_chart():
+    companies = SearchedCompany.query.order_by(SearchedCompany.search_date.desc()).limit(5).all()
+    sentiments = {'positive': 0, 'neutral': 0, 'negative': 0}
+
+    for company in companies:
+        sentiments['positive'] += company.positive
+        sentiments['neutral'] += company.neutral
+        sentiments['negative'] += company.negative
+
+    return jsonify(sentiments)
+
 @app.route('/')
 def index():
     return render_template('index.html')
 
-@app.route('/search', methods=['POST'])
-def search():
-    data = request.get_json()
-    company_name = data.get('company_name')
-    if not company_name:
-        return jsonify({'error': 'Company name is required.'}), 400
-
-    new_company = SearchedCompany(company_name=company_name)
-    db.session.add(new_company)
-    db.session.commit()
-
-    articles = []
-    sentiments = {
-        'positive': 0,
-        'neutral': 0,
-        'negative': 0,
-        'average_score': 0
-    }
-
-    with concurrent.futures.ThreadPoolExecutor() as executor:
-        futures = [executor.submit(fetch_google_news, company_name, from_date, to_date, languages, rate_limiter)]
-        for url in rss_urls:
-            futures.append(executor.submit(fetch_rss_feed, url, company_name, from_date, rate_limiter))
-
-        for future in concurrent.futures.as_completed(futures):
-            result = future.result()
-            if isinstance(result, list):
-                articles.extend(result)
-
-    print(f"Total articles fetched: {len(articles)}")
-
-    for article in articles:
-        article['sentiment'] = analyze_sentiment(sanitize_text(article.get('summary', '')))
-        if article['sentiment'] == 'Positive':
-            sentiments['positive'] += 1
-        elif article['sentiment'] == 'Neutral':
-            sentiments['neutral'] += 1
-        else:
-            sentiments['negative'] += 1
-
-    total_articles = len(articles)
-    if total_articles > 0:
-        sentiments['positive'] = (sentiments['positive'] / total_articles) * 100
-        sentiments['neutral'] = (sentiments['neutral'] / total_articles) * 100
-        sentiments['negative'] = (sentiments['negative'] / total_articles) * 100
-        sentiments['average_score'] = sum(
-            SentimentIntensityAnalyzer().polarity_scores(sanitize_text(article.get('summary', '')))['compound']
-            for article in articles
-        ) / total_articles
-
-    pdf_file_path = generate_pdf(articles, company_name, sentiments)
-
-    if pdf_file_path:
-        pdf_filename = os.path.basename(pdf_file_path)
-        pdf_link = url_for('download_pdf', filename=pdf_filename)
-        return jsonify({'pdf_link': pdf_link})
-
-    return jsonify({'error': 'No articles found or PDF generation failed.'}), 404
-
-@app.route('/pdfs/<filename>')
-def download_pdf(filename):
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
-
-if __name__ == '__main__':
-    if not os.path.exists(app.config['UPLOAD_FOLDER']):
-        os.makedirs(app.config['UPLOAD_FOLDER'])
-    db.create_all()
+if __name__ == "__main__":
     app.run(debug=True)

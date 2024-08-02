@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Financial News Scraper</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -106,6 +107,9 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+        #statistics {
+            margin-top: 30px;
+        }
     </style>
 </head>
 <body>
@@ -122,17 +126,23 @@
                 <input type="text" id="company_name" name="company_name" placeholder="Enter company name" required>
                 <input type="submit" value="Search">
             </form>
-            <div id="loader"></div>
-            <div id="error-message"></div>
-            <div id="pdf-link-container">
+            <div id="loader" style="display: none;">Loading...</div>
+            <div id="error-message" style="display: none; color: red;"></div>
+            <div id="pdf-link-container" style="display: none;">
                 <p>Your PDF is ready! <a id="pdf-link" href="" target="_blank">Download it here</a></p>
             </div>
+        </div>
+        <div id="statistics">
+            <h2>Last 5 Searched Companies</h2>
+            <canvas id="totalArticlesChart"></canvas>
+            <canvas id="sentimentChart"></canvas>
         </div>
     </div>
     <footer>
         <p>&copy; 2024 Financial News Scraper. All rights reserved.</p>
     </footer>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         $(document).ready(function() {
             $('#search-form').on('submit', function(event) {
@@ -152,6 +162,8 @@
                             $('#pdf-link').attr('href', response.pdf_link);
                             $('#pdf-link-container').show();
                         }
+                        // Update the graphs after a new search
+                        fetchGraphData();
                     },
                     error: function(response) {
                         $('#loader').hide();
@@ -159,6 +171,94 @@
                     }
                 });
             });
+
+            function fetchGraphData() {
+    $.getJSON('/graph-data', function(data) {
+        // Data for total articles chart
+        var ctx1 = document.getElementById('totalArticlesChart').getContext('2d');
+        new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: 'Total Articles',
+                    data: data.total_articles,
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed.y !== null) {
+                                    label += context.parsed.y + ' articles';  // Example for bar chart
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Data for sentiment pie chart
+        $.getJSON('/sentiment-pie-chart', function(pieData) {
+            var ctx2 = document.getElementById('sentimentChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'pie',
+                data: {
+                    labels: ['Positive', 'Neutral', 'Negative'],
+                    datasets: [{
+                        data: [pieData.positive, pieData.neutral, pieData.negative],
+                        backgroundColor: ['#008000', '#000000', '#FF0000'],
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.raw !== null) {
+                                        label += context.raw.toFixed(2) + '%';  // Example for pie chart
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    });
+}
+
+
+            // Fetch initial graph data
+            fetchGraphData();
         });
     </script>
 </body>
