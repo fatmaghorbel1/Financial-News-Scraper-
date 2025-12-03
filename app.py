@@ -134,6 +134,7 @@ def hex_to_rgb(hex_value):
     return tuple(int(hex_value[i:i + 2], 16) for i in (0, 2, 4))
 
 def generate_pdf(articles, company_name, sentiments):
+    """Fixed PDF generation with better error handling and no URL shortening"""
     print("Generating PDF...")
     print(f"Number of articles: {len(articles)}")
 
@@ -144,11 +145,13 @@ def generate_pdf(articles, company_name, sentiments):
         pdf = FPDF(orientation='L', unit='mm', format='A4')
         pdf.add_page()
 
+        # Title
         pdf.set_text_color(0, 0, 0)
         pdf.set_font("Arial", size=24, style='B')
         pdf.cell(0, 10, txt=sanitize_text(f"{company_name} Financial News Summary"), ln=True, align="C")
         pdf.ln(10)
 
+        # Statistics
         pdf.set_font("Arial", size=15, style='B')
         pdf.cell(297, 10, txt=sanitize_text(f"Total articles analyzed: {total_articles}"), ln=True, align="C")
 
@@ -160,6 +163,7 @@ def generate_pdf(articles, company_name, sentiments):
         pdf.cell(297, 10, txt=sanitize_text(f"Neutral articles: {neutral_percentage:.2f}%"), ln=True, align="C")
         pdf.cell(297, 10, txt=sanitize_text(f"Negative articles: {negative_percentage:.2f}%"), ln=True, align="C")
 
+        # Conclusion
         if average_score >= 0.25:
             conclusion = "Overall Positive Sentiment"
         elif average_score <= -0.25:
@@ -170,28 +174,35 @@ def generate_pdf(articles, company_name, sentiments):
         pdf.cell(297, 10, txt=sanitize_text(f"Conclusion: {conclusion}"), ln=True, align="C")
         pdf.ln(10)
 
+        # Table header
         pdf.set_fill_color(230, 230, 230)
         pdf.set_text_color(0, 0, 0)
         pdf.set_font("Arial", size=12, style='B')
-        col_width = [70, 170, 57]
+        col_width = [90, 150, 57]
         th = pdf.font_size + 4
         pdf.cell(col_width[0], th, txt="Title", border=1, ln=False, align='C', fill=True)
-        pdf.cell(col_width[1], th, txt="Shortened Link", border=1, ln=False, align='C', fill=True)
+        pdf.cell(col_width[1], th, txt="Link", border=1, ln=False, align='C', fill=True)
         pdf.cell(col_width[2], th, txt="Sentiment", border=1, ln=True, align='C', fill=True)
 
-        pdf.set_font("Arial", size=12)
-        th = 6
-        shortener = Shortener()
+        # Table rows
+        pdf.set_font("Arial", size=10)
+        th = 8
 
         for article in articles:
-            pdf.cell(col_width[0], th, txt=sanitize_text(article['title']), border=1, ln=False)
+            # Title - truncate if too long
+            title = sanitize_text(article['title'])
+            if len(title) > 50:
+                title = title[:47] + "..."
+            pdf.cell(col_width[0], th, txt=title, border=1, ln=False)
 
-            try:
-                link_text = shortener.tinyurl.short(article['link'])
-            except BadURLException:
-                link_text = "Invalid URL"
-            pdf.cell(col_width[1], th, txt=sanitize_text(link_text), border=1, ln=False)
+            # Link - use original link without shortening
+            link = article.get('link', 'N/A')
+            # Truncate link if too long
+            if len(link) > 80:
+                link = link[:77] + "..."
+            pdf.cell(col_width[1], th, txt=sanitize_text(link), border=1, ln=False)
 
+            # Sentiment with color
             sentiment_color = {
                 'Positive': (0, 128, 0),
                 'Neutral': (0, 0, 0),
@@ -200,7 +211,9 @@ def generate_pdf(articles, company_name, sentiments):
 
             pdf.set_text_color(*sentiment_color)
             pdf.cell(col_width[2], th, txt=sanitize_text(article['sentiment']), border=1, ln=True)
+            pdf.set_text_color(0, 0, 0)  # Reset color
 
+        # Save PDF
         pdf_output_path = os.path.join(app.config['UPLOAD_FOLDER'], f"{company_name}_summary.pdf")
         pdf.output(pdf_output_path)
         print(f"PDF generated at: {pdf_output_path}")

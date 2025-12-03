@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+.idea/
+
+# Flask
+instance/
+.env
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated files
+pdfs/*.pdf
+uploads/
+*.csv
+
+# OS
+.DS_Store
+Thumbs.db
+*.log
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# Migrations (keep the folder structure, ignore the versions)
+migrations/versions/*.py
+!migrations/versions/__init__.py
