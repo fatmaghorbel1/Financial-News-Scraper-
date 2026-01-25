@@ -1,5 +1,5 @@
 
-# 📊 Financial News Sentiment Analyzer
+# Financial News Sentiment Analyzer
 
 A Flask web application that aggregates financial news from multiple sources and performs real-time sentiment analysis using VADER.
 
@@ -7,7 +7,7 @@ A Flask web application that aggregates financial news from multiple sources and
 ![Flask](https://img.shields.io/badge/Flask-3.0.0-green.svg)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-## ✨ Features
+##  Features
 
 - 📰 **Multi-source news aggregation** - Google News, Bloomberg, Reuters, Forbes, and more
 - 🎯 **Real-time sentiment analysis** - Using VADER Sentiment Analyzer
@@ -17,7 +17,7 @@ A Flask web application that aggregates financial news from multiple sources and
 - 💾 **Database tracking** - SQLite for search history
 - ☁️ **Word cloud generation** - Visual representation of searched companies
 
-## 🚀 Quick Start
+##  Quick Start
 
 ### Prerequisites
 
@@ -58,14 +58,14 @@ python app.py
 http://127.0.0.1:5000
 ```
 
-## 📖 Usage
+##  Usage
 
 1. Enter a company name in the search box
 2. Click "Analyze" to fetch and analyze news articles
 3. View sentiment distribution and statistics
 4. Download the PDF report with detailed analysis
 
-## 🛠️ Technologies Used
+##  Technologies Used
 
 - **Backend**: Flask, SQLAlchemy
 - **Sentiment Analysis**: VADER Sentiment
@@ -75,7 +75,7 @@ http://127.0.0.1:5000
 - **Database**: SQLite
 - **URL Shortening**: PyShorteners
 
-## 📁 Project Structure
+##  Project Structure
 
 ```
 financial-news-sentiment/
@@ -96,7 +96,7 @@ financial-news-sentiment/
 └── migrations/            # Database migrations
 ```
 
-## 🎨 Features in Detail
+##  Features in Detail
 
 ### News Sources
 - Google News (EN/FR)
@@ -118,7 +118,7 @@ financial-news-sentiment/
 - Word cloud: Most searched companies
 - Statistics dashboard
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
@@ -128,9 +128,6 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
-## 📝 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
 
 ## 👨‍💻 Author
 
